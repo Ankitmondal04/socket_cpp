@@ -3,3 +3,7 @@
 !*/
 
 *.exe
+
+server
+client
+chat_log.txt

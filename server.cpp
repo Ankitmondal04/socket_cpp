@@ -1,10 +1,12 @@
 #include "common.h"
+#include "message_logger.h"
 #include<iostream>
 #include<unordered_map>
 #include<vector>
 #include<thread>
 #include<mutex>
 #include<ctime>
+#include<csignal>
 #include<algorithm>
 
 struct Client {
@@ -12,22 +14,9 @@ struct Client {
     std::string username;
     time_t joined_at;
 };
-
-struct Message{
-    std::string text;
-    int sender_fd;
-    time_t send_at;
-};
-
 std::unordered_map<int, Client> clients;
 std::vector<Message> messages;
 std::mutex clients_mutex;
-
-std::string format_time(time_t t) {
-    char buf[32];
-    strftime(buf, sizeof(buf), "%H:%M:%S, %m/%d/%Y", localtime(&t));
-    return std::string(buf);
-}
 
 void broadcast_message(const std::string &message, int sender_fd) {
     time_t now = time(nullptr);
@@ -91,6 +80,12 @@ void handle_client(int client_socket) {
     close(client_socket);
 }
 
+void handle_shutdown(int signum) {
+    std::cout << "\nServer shutting down. Saving messages....\n";
+    save_messages_to_file(messages, "chat_log.txt");
+    exit(0);
+}
+
 int main() {
 
     int server_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -98,6 +93,8 @@ int main() {
         perror("socket failed");
         exit(EXIT_FAILURE);
     }
+
+    signal(SIGINT, handle_shutdown);
 
     int opt = 1;
     setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
